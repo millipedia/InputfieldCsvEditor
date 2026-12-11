@@ -1,0 +1,309 @@
+<?php namespace ProcessWire;
+
+/**
+ * CSV Editor Inputfield
+ *
+ * An editable table view for CSV data that is stored in a Textarea field, using the
+ * Open Innovations CSV Editor (https://open-innovations.github.io/oi.csv.js/).
+ *
+ * The value always lives in the textarea, so saving, output formatting, required-field
+ * validation and text formatters all behave exactly like they do for any other
+ * textarea field. The editor is only a UI enhancement layered on top of it: a switch
+ * toggles between the table editor and the raw CSV in the textarea.
+ *
+ * Usage:
+ * ~~~~~
+ * // 1. Set the "Inputfield Type" of a Textarea field to "CsvEditor" (Setup > Fields)
+ * // 2. Or use it directly in a form:
+ * $f = $modules->get('InputfieldCsvEditor');
+ * $f->attr('name', 'csv');
+ * $f->label = 'CSV data';
+ * ~~~~~
+ *
+ * @property string $editLabel Label shown next to the table editor switch (default='Edit as table')
+ * @property string $rawLabel Included in the switch tooltip (default='View raw CSV')
+ * @property bool|int $openOnLoad Open the table editor when the page is loaded? (default=1)
+ * @property string $defaultValue CSV used to pre-fill new/blank instances of the field
+ *
+ * @author Stephen @ millipedia
+ * @license MIT
+ * @link https://millipedia.com
+ *
+ */
+class InputfieldCsvEditor extends InputfieldTextarea {
+
+	/**
+	 * Version of the bundled oi.csv.editor.js library
+	 *
+	 */
+	const libraryVersion = '0.2.3';
+
+	/**
+	 * Get module info
+	 *
+	 * @return array
+	 *
+	 */
+	public static function getModuleInfo() {
+		return array(
+			'title' => __('CSV Editor', __FILE__),
+			'summary' => __('Editable table view for CSV data stored in a Textarea (oi.csv.js)', __FILE__),
+			'version' => 118,
+			'permanent' => false,
+			'icon' => 'table',
+			'author' => 'Stephen @ millipedia',
+			'href' => 'https://millipedia.com',
+			'requires' => array('ProcessWire>=3.0.0', 'PHP>=7.4'),
+		);
+	}
+
+	/**
+	 * Init Inputfield
+	 *
+	 */
+	public function init() {
+		parent::init();
+		$this->set('editLabel', $this->_('Edit as table'));
+		$this->set('rawLabel', $this->_('View raw CSV'));
+		$this->set('openOnLoad', 1); // editor is the default view
+		// example data used to pre-fill a new/blank instance of the field
+		$this->set('defaultValue', "name,quantity,colour\nApple,3,red\nPear,7,green");
+	}
+
+	/**
+	 * Get cache-busting version string for the bundled library assets
+	 *
+	 * @return string
+	 *
+	 */
+	protected function getLibraryAssetVersion() {
+		$info = self::getModuleInfo();
+		$version = isset($info['version']) ? (int) $info['version'] : 0;
+		return self::libraryVersion . ($version ? "-$version" : '');
+	}
+
+	/**
+	 * Get URL to the bundled oi.csv.editor.js library
+	 *
+	 * The module deliberately does not support swapping in another library build via
+	 * field settings. The bundled file is a patched fork (security fixes and extra
+	 * features) and its stylesheet is bundled too, so an arbitrary upstream file would
+	 * run in the admin without those fixes and with mismatched CSS/markup.
+	 *
+	 * @return string
+	 *
+	 */
+	public function getLibraryUrl() {
+		return $this->wire()->config->urls($this->className()) .
+			'assets/oi.csv.editor.js?v=' . $this->getLibraryAssetVersion();
+	}
+
+	/**
+	 * Get URL to the oi.csv.editor.css stylesheet
+	 *
+	 * @return string
+	 *
+	 */
+	public function getLibraryStyleUrl() {
+		return $this->wire()->config->urls($this->className()) .
+			'assets/oi.csv.editor.css?v=' . $this->getLibraryAssetVersion();
+	}
+
+	/**
+	 * Render ready: add the editor library stylesheet
+	 *
+	 * The stylesheet is added before parent::renderReady() so that the module's own
+	 * InputfieldCsvEditor.css (added by ProcessWire's module asset loader) comes after
+	 * it and can override it.
+	 *
+	 * @param Inputfield|null $parent
+	 * @param bool $renderValueMode
+	 * @return bool|int
+	 *
+	 */
+	public function renderReady(?Inputfield $parent = null, $renderValueMode = false) {
+		$this->wire()->config->styles->add($this->getLibraryStyleUrl());
+		return parent::renderReady($parent, $renderValueMode);
+	}
+
+	/**
+	 * Render Inputfield
+	 *
+	 * Renders the textarea (from InputfieldTextarea) followed by the toggle switch and
+	 * the container that the CSV editor loads the table into.
+	 *
+	 * @return string
+	 *
+	 */
+	public function ___render() {
+
+		// pre-fill the example/default CSV whenever the field has no value
+		// (a page created via "Add New" already has an ID, so we cannot rely on that)
+		if(!$this->wire()->input->is('post')) {
+			$defaultValue = (string) $this->get('defaultValue');
+			if(strlen(trim($defaultValue)) && !strlen(trim((string) $this->attr('value')))) {
+				$this->attr('value', $defaultValue);
+			}
+		}
+
+		// the editor library needs an ID for the textarea that it reads from and writes to
+		$id = (string) $this->attr('id');
+		if(!strlen($id)) {
+			$name = $this->wire()->sanitizer->name($this->attr('name'));
+			$id = strlen($name) ? "Inputfield_$name" : 'InputfieldCsvEditor_' . substr(md5(uniqid('', true)), 0, 8);
+			$this->attr('id', $id);
+		}
+
+		$editLabel = (string) $this->get('editLabel');
+		if(!strlen($editLabel)) $editLabel = $this->_('Edit as table');
+		$rawLabel = (string) $this->get('rawLabel');
+		if(!strlen($rawLabel)) $rawLabel = $this->_('View raw CSV');
+		$open = $this->get('openOnLoad') ? 1 : 0;
+
+		$wrapAttrs = $this->getAttributesString(array(
+			'class' => 'InputfieldCsvEditor InputfieldCsvEditor__wrap',
+			'data-edit-label' => $editLabel,
+			'data-raw-label' => $rawLabel,
+			'data-library-url' => $this->getLibraryUrl(),
+			'data-open-on-load' => $open,
+			'data-error-label' => $this->_('Unable to load the CSV editor library.'),
+			'data-empty-label' => $this->_('There is no CSV data yet. Turn the switch off to add some.'),
+		));
+
+		$tableId = $id . '_table';
+
+		$title = sprintf($this->_('Toggle between “%s” and “%s”'), $editLabel, $rawLabel);
+
+		return
+			"<div $wrapAttrs>" .
+				parent::___render() .
+				"<div class='InputfieldCsvEditor__table' id='" . htmlspecialchars($tableId, ENT_QUOTES, 'UTF-8') . "'></div>" .
+				"<div class='InputfieldCsvEditor__actions'>" .
+					"<label class='InputfieldCsvEditor__toggleWrap'" .
+					" title='" . htmlspecialchars($title, ENT_QUOTES, 'UTF-8') . "'>" .
+						"<input type='checkbox' class='InputfieldCsvEditor__toggleInput'" .
+						" role='switch' aria-checked='false'" .
+						" aria-controls='" . htmlspecialchars($tableId, ENT_QUOTES, 'UTF-8') . "' />" .
+						"<span class='InputfieldCsvEditor__toggleTrack' aria-hidden='true'></span>" .
+						"<span class='InputfieldCsvEditor__toggleText'>" .
+							htmlspecialchars($editLabel, ENT_QUOTES, 'UTF-8') .
+						"</span>" .
+					"</label>" .
+				"</div>" .
+			"</div>";
+	}
+
+	/**
+	 * Render CSV text as a read-only HTML table.
+	 *
+	 * @param string $csv CSV text, with column headings in the first row
+	 * @return string
+	 *
+	 */
+	public function renderTable($csv) {
+		if($csv === '') return '';
+
+		$stream = fopen('php://memory', 'r+');
+		if($stream === false) throw new WireException('Unable to open CSV stream');
+
+		try {
+			$length = strlen($csv);
+			$written = fwrite($stream, $csv);
+			if($written !== $length || !rewind($stream)) {
+				throw new WireException('Unable to prepare CSV stream');
+			}
+
+			$sanitizer = $this->wire()->sanitizer;
+			$header = true;
+			$html = '';
+			while(($row = fgetcsv($stream, 0, ',', '"', '')) !== false) {
+				if(count($row) === 1 && $row[0] === null) continue;
+
+				if($header) {
+					$row[0] = preg_replace('/^\xEF\xBB\xBF/', '', $row[0]);
+					$html = '<table><thead><tr>';
+				} else {
+					$html .= '<tr>';
+				}
+				foreach($row as $cell) {
+					$cell = $sanitizer->entities((string) $cell);
+					$html .= $header ? "<th scope='col'>$cell</th>" : "<td>$cell</td>";
+				}
+				$html .= $header ? '</tr></thead><tbody>' : '</tr>';
+				$header = false;
+			}
+			return $header ? '' : $html . '</tbody></table>';
+		} finally {
+			fclose($stream);
+		}
+	}
+
+	/**
+	 * Get Inputfields to configure the Field
+	 *
+	 * @return InputfieldWrapper
+	 *
+	 */
+	public function ___getConfigInputfields() {
+
+		$inputfields = parent::___getConfigInputfields();
+		$modules = $this->wire()->modules;
+
+		/** @var InputfieldCheckbox $f */
+		$f = $modules->get('InputfieldCheckbox');
+		$f->attr('name', 'openOnLoad');
+		$f->attr('value', 1);
+		$f->attr('checked', $this->get('openOnLoad') ? 'checked' : '');
+		$f->label = $this->_('Open editor on load');
+		$f->label2 = $this->_('Editor open');
+		$f->description = $this->_('When checked, the table editor is shown when the page is loaded, rather than the raw CSV textarea.');
+		$f->columnWidth = 100;
+		$inputfields->add($f);
+
+		/** @var InputfieldText $f */
+		$f = $modules->get('InputfieldText');
+		$f->attr('name', 'editLabel');
+		$f->attr('value', $this->get('editLabel'));
+		$f->label = $this->_('Switch label: table editor');
+		$f->description = $this->_('Text shown next to the on/off switch that opens the CSV table editor.');
+		$f->columnWidth = 50;
+		$inputfields->add($f);
+
+		/** @var InputfieldText $f */
+		$f = $modules->get('InputfieldText');
+		$f->attr('name', 'rawLabel');
+		$f->attr('value', $this->get('rawLabel'));
+		$f->label = $this->_('Switch tooltip: raw CSV');
+		$f->description = $this->_('Included in the switch tooltip, which names both the table and raw CSV views.');
+		$f->columnWidth = 50;
+		$inputfields->add($f);
+
+		/** @var InputfieldTextarea $f */
+		$f = $modules->get('InputfieldTextarea');
+		$f->attr('name', 'defaultValue');
+		$f->attr('value', $this->get('defaultValue'));
+		$f->attr('rows', 4);
+		$f->label = $this->_('Default / example CSV');
+		$f->description = $this->_('CSV shown when the field has no value (for example on a new page, before anything has been saved).');
+		$f->notes = $this->_('Clear this to have empty fields start empty. It is not applied to submitted (POST) requests.');
+		$f->columnWidth = 100;
+		$inputfields->add($f);
+
+		return $inputfields;
+	}
+
+	/**
+	 * Get config fields allowed for context
+	 *
+	 * @param Field $field
+	 * @return array
+	 *
+	 */
+	public function ___getConfigAllowContext($field) {
+		return array_merge(
+			parent::___getConfigAllowContext($field),
+			array('editLabel', 'rawLabel', 'openOnLoad', 'defaultValue')
+		);
+	}
+
+}

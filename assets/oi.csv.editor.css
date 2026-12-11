@@ -1,0 +1,263 @@
+/**
+ * Open Innovations CSV Editor - default styles
+ *
+ * Extracted from oi.csv.editor.js v0.2.3, which injected this stylesheet from
+ * JavaScript (`document.head.prepend(<style>)`). It is now a normal CSS file, added
+ * to the admin with $config->styles->add() by InputfieldCsvEditor.module.
+ *
+ * The --* custom properties on .oi-viz-wrapper are overridden with the ProcessWire
+ * admin theme colours in InputfieldCsvEditor.css (which loads after this file).
+ */
+
+/* Wrapper and its theme variables
+   ========================================================================== */
+
+.oi-viz-wrapper {
+	--text: #222222;
+	--bg: #efefef;
+	--border: silver;
+	--hover: rgba(249, 188, 38, 0.4);
+	--select: rgba(11, 87, 208, 0.2);
+	--select-hover: rgba(11, 87, 208, 0.4);
+	--select-border: rgba(11, 87, 208, 1);
+	/* header cells (column headings + row numbers); the theme layer overrides these */
+	--header-bg: var(--bg);
+	--header-color: var(--text);
+	display: flex;
+	flex-direction: column;
+	width: 100%;
+}
+
+.oi-viz-wrapper button {
+	font-size: 1em;
+}
+
+/* Toolbar
+   ========================================================================== */
+
+.oi-menu-bar {
+	background: var(--bg);
+	padding-bottom: 0.75rem;
+	text-align: left;
+	display: flex;
+	gap: 0.25em;
+}
+
+.oi-menu-bar button {
+	padding: 0.25em 0.5em;
+	line-height: 0;
+	line-height: 1.5rem;
+	border-radius: 2px;
+	background: #ddd;
+}
+
+.oi-menu-bar button svg {
+	width: 1em;
+	height: 1em;
+	vertical-align: -0.125em;
+}
+
+/* Patch: short status message for toolbar actions (e.g. "Column copied") */
+.oi-menu-notice {
+	margin-left: auto;
+	align-self: center;
+	padding: 0 0.5em;
+	font-size: 0.875rem;
+	color: var(--text);
+	opacity: 0;
+	transition: opacity 0.2s;
+}
+
+.oi-menu-notice.visible {
+	opacity: 1;
+}
+
+/* Table
+   ========================================================================== */
+
+.oi-viz-table {
+	border-collapse: separate;
+}
+
+.oi-viz-table [scope=row] {
+	text-align: right;
+}
+
+.oi-viz-table td,
+.oi-viz-table th {
+	border: 1px solid;
+	border-color: var(--border);
+	white-space: nowrap;
+	padding: 0.25em 0.5em;
+	background-color: var(--bg);
+}
+
+.oi-viz-table thead {
+	position: sticky;
+	top: 0;
+}
+
+.oi-viz-table th,
+.oi-viz-table td {
+	border-color: var(--border);
+}
+
+.oi-viz-table tr:hover {
+	background: var(--hover);
+}
+
+.oi-viz-table th,
+.oi-viz-table td[scope=row] {
+	cursor: pointer;
+	background: var(--bg);
+	color: var(--text);
+}
+
+/* header cells are tinted separately so they stand out from the data cells */
+.oi-viz-table th {
+	background: var(--header-bg);
+	color: var(--header-color);
+}
+
+/* Patch: `<col>` backgrounds are painted *behind* the cell backgrounds, so a selected
+   column was invisible as soon as cells have a background colour. The selected
+   columns/rows are therefore also marked on their cells. */
+.oi-viz-table tr.selected > td,
+.oi-viz-table tr.selected > th,
+.oi-viz-table td.selected-col,
+.oi-viz-table th.selected-col {
+	background-color: var(--select);
+}
+
+.oi-viz-table td.selected-col:hover,
+.oi-viz-table th.selected-col:hover {
+	background-color: var(--select-hover);
+}
+
+/* Patch: keep the row hover highlight visible when cells have their own background */
+.oi-viz-table tbody tr:hover:not(.selected) > td:not(.selected-col),
+.oi-viz-table tbody tr:hover:not(.selected) > th:not(.selected-col) {
+	background-color: var(--hover);
+}
+
+.oi-viz-table th > div {
+	display: flex;
+	align-items: center;
+	position: relative;
+	gap: 0.5rem;
+}
+
+.oi-viz-table th .heading {
+	display: inline-block;
+	cursor: text;
+	flex-grow: 1;
+	white-space: nowrap;
+}
+
+.oi-viz-table th .menu {
+	width: 1em;
+	height: 1em;
+	border-radius: 100%;
+	background: rgba(0, 0, 0, 0.1);
+	padding: 0;
+	border: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.oi-viz-table th .menu:focus {
+	outline: 2px solid var(--select-border);
+}
+
+/* Table holder and column-options menu
+   ========================================================================== */
+
+.oi-viz-table-holder {
+	overflow: auto;
+	max-width: 100%;
+	max-height: 80vh;
+	position: relative;
+	background-color: var(--pw-inputs-background);
+}
+
+/* Patch: while open, the menu is moved to <body> (and the top layer via the Popover
+   API), so it is matched by its own class rather than by its place in the table. */
+ul.oi-menu {
+	z-index: 99999;
+	list-style: none;
+	margin: 0;
+	padding: 4px;
+	display: flex;
+	flex-wrap: nowrap;
+	flex-direction: column;
+	box-sizing: border-box;
+	gap: 4px;
+	background: #efefef;
+	border: 1px solid rgba(0, 0, 0, 0.3);
+	border-radius: 4px;
+	/* Patch: fixed positioning keeps the menu out of the scrolling table holder's
+	   `overflow` clipping; JS positions it next to the button and clamps it to the
+	   viewport so it is always completely visible. */
+	position: fixed;
+	top: 0;
+	left: 0;
+	min-width: 192px;
+	max-width: calc(100vw - 8px);
+	max-height: calc(100vh - 8px);
+	overflow-y: auto;
+	box-shadow: 1px 1px 4px rgba(0, 0, 0, 0.2);
+}
+
+.oi-menu-item {
+	white-space: nowrap;
+	display: block;
+	cursor: pointer;
+	background: transparent;
+}
+
+.oi-menu-item .button {
+	cursor: pointer;
+	width: 100%;
+	border: 0;
+	line-height: 1rem;
+	margin-right: 1px;
+	padding: 0.5em;
+	text-align: left;
+	display: flex;
+	flex-direction: row;
+	gap: 0.5rem;
+	align-items: center;
+	background: transparent;
+}
+
+.oi-menu-item .button:focus,
+.oi-menu-item .button:hover {
+	background: #222222 !important;
+	color: #ffffff !important;
+	cursor: auto;
+}
+
+.oi-menu-item .button svg {
+	height: 1rem;
+	width: 1rem;
+}
+
+.oi-menu-item .button .key {
+	flex-grow: 1;
+	text-align: right;
+	color: #80868b;
+	font-weight: bold;
+}
+
+.oi-menu-item .button:disabled,
+.oi-menu-item .button:disabled > * {
+	opacity: 0.6;
+	color: inherit !important;
+}
+
+ul.oi-menu li.separator {
+	line-height: 0;
+	border: 0;
+	border-top: 1px solid rgba(0, 0, 0, 0.3);
+}

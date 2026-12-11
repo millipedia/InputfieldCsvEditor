@@ -1,0 +1,249 @@
+/**
+ * ProcessWire CSV Editor Inputfield
+ *
+ * The table itself is rendered and styled by oi.csv.editor.js, which injects its own
+ * stylesheet when it loads. That stylesheet exposes CSS variables on .oi-viz-wrapper,
+ * so the look is mapped to the ProcessWire admin theme here (with fallbacks for
+ * non-admin/front-end usage). Toolbar buttons use the UIkit small button style.
+ */
+
+.InputfieldCsvEditor__wrap > textarea {
+	width: 100%;
+}
+
+/* hide the raw CSV while the table editor is open */
+.InputfieldCsvEditor__wrap.InputfieldCsvEditor--open > textarea {
+	display: none;
+}
+
+/* the toggle control: a native checkbox styled as a switch, below the textarea/table */
+.InputfieldCsvEditor__actions {
+	margin-top: 0.35em;
+}
+
+.InputfieldCsvEditor__toggleWrap {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5em;
+	cursor: pointer;
+	font-size: 0.875rem;
+	color: var(--pw-muted-color, inherit);
+	user-select: none;
+}
+
+/* keep the checkbox focusable/accessible but visually replaced by the track */
+.InputfieldCsvEditor__toggleInput {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	border: 0;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+/* the admin's optional "toggle checkboxes" mode styles every checkbox in an
+   Inputfield; make sure it cannot turn our (visually hidden) native checkbox into
+   a second, visible switch */
+.pw-togcbx .InputfieldCsvEditor__wrap .InputfieldCsvEditor__toggleInput,
+.pw .InputfieldCsvEditor__wrap .InputfieldCsvEditor__toggleInput {
+	position: absolute !important;
+	display: block !important;
+	width: 1px !important;
+	height: 1px !important;
+	margin: -1px !important;
+	padding: 0 !important;
+	border: 0 !important;
+	border-radius: 0 !important;
+	background: none !important;
+	box-shadow: none !important;
+	appearance: none !important;
+	overflow: hidden !important;
+	clip: rect(0 0 0 0) !important;
+	clip-path: inset(50%) !important;
+	white-space: nowrap !important;
+}
+
+.InputfieldCsvEditor__toggleTrack {
+	position: relative;
+	flex: none;
+	width: 34px;
+	height: 19px;
+	border-radius: 10px;
+	background: color-mix(in srgb, var(--pw-text-color, #000000) 20%, transparent);
+	box-shadow: inset 0 0 0 1px var(--pw-border-color, rgba(0, 0, 0, 0.2));
+	transition: background-color 0.15s ease-in-out;
+}
+
+.InputfieldCsvEditor__toggleTrack::after {
+	content: "";
+	position: absolute;
+	top: 2px;
+	left: 2px;
+	width: 15px;
+	height: 15px;
+	border-radius: 50%;
+	background: var(--pw-blocks-background, #ffffff);
+	box-shadow: 0 0 0 1px var(--pw-border-color, rgba(0, 0, 0, 0.25));
+	transition: transform 0.15s ease-in-out;
+}
+
+.InputfieldCsvEditor__toggleWrap:hover .InputfieldCsvEditor__toggleTrack {
+	background: color-mix(in srgb, var(--pw-text-color, #000000) 30%, transparent);
+}
+
+.InputfieldCsvEditor__toggleInput:checked + .InputfieldCsvEditor__toggleTrack {
+	background: var(--pw-main-color, #0b57d0);
+}
+
+.InputfieldCsvEditor__toggleWrap:hover .InputfieldCsvEditor__toggleInput:checked + .InputfieldCsvEditor__toggleTrack {
+	background: color-mix(in srgb, var(--pw-main-color, #0b57d0) 85%, var(--pw-text-color, #000000));
+}
+
+.InputfieldCsvEditor__toggleInput:checked + .InputfieldCsvEditor__toggleTrack::after {
+	transform: translateX(15px);
+}
+
+.InputfieldCsvEditor__toggleInput:focus-visible + .InputfieldCsvEditor__toggleTrack {
+	outline: 2px solid var(--pw-main-color, #0b57d0);
+	outline-offset: 2px;
+}
+
+.InputfieldCsvEditor__toggleText {
+	line-height: 1.25;
+}
+
+/* map the library's CSS variables to the admin theme colours */
+.InputfieldCsvEditor__wrap .oi-viz-wrapper {
+	margin-top: 0.5em;
+	--text: var(--pw-text-color, #222222);
+	--bg: var(--pw-blocks-background, #efefef);
+	--border: var(--pw-border-color, silver);
+	--hover: var(--pw-menu-item-background-hover, rgba(249, 188, 38, 0.25));
+	--select: color-mix(in srgb, var(--pw-main-color, #0b57d0) 14%, transparent);
+	--select-hover: color-mix(in srgb, var(--pw-main-color, #0b57d0) 24%, transparent);
+	--select-border: var(--pw-main-color, #0b57d0);
+	/* header cells: a pale tint of the theme's main colour mixed into the block
+	   background, so --pw-text-color stays readable on it (light or dark mode).
+	   Note --pw-muted-color is a semi-transparent *text* colour, so it makes a poor
+	   background. For a grey header instead, use the theme's matched pair:
+	   --header-bg: var(--pw-button-muted-background);
+	   --header-color: var(--pw-button-muted-color); */
+	--header-bg: color-mix(in srgb, var(--pw-main-color, #0b57d0) 16%, var(--pw-blocks-background, #ffffff));
+	--header-color: var(--pw-text-color, #222222);
+}
+
+/* make the column headings a little stronger so the header row reads as a header */
+.InputfieldCsvEditor__wrap .oi-viz-table thead th {
+	font-weight: 600;
+}
+
+/* toolbar buttons: UIkit small buttons, sized to fit the editor bar */
+.InputfieldCsvEditor__wrap .oi-menu-bar button {
+	padding: 0 0.75em;
+	line-height: 1.9rem;
+	min-height: 1.9rem;
+	font-size: 0.875rem;
+	border-radius: var(--pw-button-radius, 0.25rem);
+}
+
+/* "Add row" strip at the bottom of the table */
+.InputfieldCsvEditor__wrap .oi-viz-table tfoot {
+	position: sticky;
+	bottom: 0;
+	z-index: 2;
+}
+
+.InputfieldCsvEditor__wrap .oi-viz-table tfoot td {
+	padding: 0;
+	border-left: 0;
+	border-right: 0;
+}
+
+.InputfieldCsvEditor__wrap .oi-viz-table tfoot tr:hover {
+	background: transparent;
+}
+
+.InputfieldCsvEditor__wrap .oi-add-row-button {
+	display: flex;
+	align-items: center;
+	gap: 0.4em;
+	width: 100%;
+	margin: 0;
+	padding: 0.45em 0.6em;
+	border: 0;
+	border-radius: 0;
+	background: transparent;
+	color: var(--pw-main-color, #0b57d0);
+	font: inherit;
+	font-size: 0.875rem;
+	font-weight: 600;
+	text-align: left;
+	cursor: pointer;
+}
+
+.InputfieldCsvEditor__wrap .oi-add-row-button svg {
+	width: 1em;
+	height: 1em;
+	flex: none;
+}
+
+.InputfieldCsvEditor__wrap .oi-add-row-button:hover {
+	background: color-mix(in srgb, var(--pw-main-color, #0b57d0) 10%, transparent);
+}
+
+.InputfieldCsvEditor__wrap .oi-add-row-button:focus-visible {
+	outline: 2px solid var(--pw-main-color, #0b57d0);
+	outline-offset: -2px;
+}
+
+/* drag rows to reorder: the row-number cell is the handle */
+.InputfieldCsvEditor__wrap .oi-viz-table tbody th[scope=row][draggable="true"] {
+	cursor: grab;
+}
+
+.InputfieldCsvEditor__wrap .oi-viz-table tbody th[scope=row][draggable="true"]:active {
+	cursor: grabbing;
+}
+
+.InputfieldCsvEditor__wrap .oi-viz-table tbody tr.oi-dragging > * {
+	opacity: 0.5;
+}
+
+.InputfieldCsvEditor__wrap .oi-viz-table tbody tr.oi-drop-before > * {
+	box-shadow: inset 0 2px 0 0 var(--select-border, var(--pw-main-color, #0b57d0));
+}
+
+.InputfieldCsvEditor__wrap .oi-viz-table tbody tr.oi-drop-after > * {
+	box-shadow: inset 0 -2px 0 0 var(--select-border, var(--pw-main-color, #0b57d0));
+}
+
+/* column options dropdown: styled like an admin theme dropdown */
+ul.oi-menu {
+	background: var(--pw-main-background, #ffffff);
+	border-color: var(--pw-border-color, rgba(0, 0, 0, 0.3));
+	border-radius: var(--pw-input-radius, 0.25rem);
+	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+	color: var(--pw-text-color, #222222);
+}
+
+ul.oi-menu li button.button:focus,
+ul.oi-menu li button.button:hover {
+	background: var(--pw-main-color, #222222) !important;
+}
+
+/* column menu button in the header cells */
+.InputfieldCsvEditor__wrap .oi-viz-table th .menu {
+	color: var(--pw-text-color, inherit);
+	background: color-mix(in srgb, var(--pw-text-color, #000000) 10%, transparent);
+}
+
+/* alerts used for the empty state and load errors */
+.InputfieldCsvEditor__wrap .uk-alert {
+	margin: 0.5em 0;
+	padding: 0.75em 1em;
+}
