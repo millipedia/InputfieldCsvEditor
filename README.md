@@ -84,8 +84,47 @@ the table body. Cell text is HTML-escaped. An empty CSV returns an empty string.
 table has no built-in frontend styling. This does not change `render()`, which ProcessWire
 uses to render the editable inputfield.
 
-The CSV value is text rather than a file, so the renderer parses an in-memory stream
-with PHP's CSV reader. ProcessWire's CSV helpers require a filename.
+The CSV value is text rather than a file, so both `csvToArray()` and `renderTable()` parse
+an in-memory stream with PHP's CSV reader. ProcessWire's CSV helpers require a filename.
+
+### Reading the CSV as an array
+
+Use `csvToArray()` to parse the saved CSV text into PHP arrays:
+
+```php
+$csvEditor = $modules->get('InputfieldCsvEditor');
+$rows = $csvEditor->csvToArray($page->getUnformatted('csv_field'));
+
+foreach($rows as $row) {
+    echo $row['name']; // keyed by the first-row headings
+}
+```
+
+By default the **first non-blank row is the header** and each data row is returned as an
+associative array. Blank lines are skipped and a UTF-8 BOM is removed. Empty or duplicate
+heading names are made unique (`column 3`, `name 2`, …) so no column is silently lost;
+pass `'uniqueHeaders' => false` to keep the original names.
+
+```php
+// Raw numeric rows, including the heading row:
+$rows = $csvEditor->csvToArray($csv, ['header' => false]);
+
+// Supply your own keys (all parsed rows are data):
+$rows = $csvEditor->csvToArray($csv, ['header' => ['name', 'quantity', 'colour']]);
+
+// Other options:
+$rows = $csvEditor->csvToArray($csv, [
+    'separator' => "\t",   // delimiter (default ',')
+    'enclosure' => '"',
+    'escape' => '',        // '' disables PHP's proprietary escape handling
+    'blanks' => false,     // keep blank lines?
+    'convert' => true,     // digit-only values become integers (default false)
+]);
+```
+
+Values are returned as strings (unless `convert` is enabled), so escape them for HTML
+output as usual. Quoted commas, quotes and multi-line values are handled by PHP's CSV
+reader on an in-memory stream. `renderTable()` uses the same parser internally.
 
 ## Usage in a custom form
 

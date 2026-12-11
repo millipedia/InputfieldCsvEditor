@@ -1,5 +1,20 @@
 # InputfieldCsvEditor changelog
 
+## 119
+
+- Added `csvToArray()` to `InputfieldCsvEditor.module`, for reading saved CSV text in
+  templates or other PHP code.
+  - By default the first non-blank row is used as headings and rows are returned as
+    associative arrays.
+  - `header => false` returns raw numeric rows including the heading row; `header => [...]`
+    supplies custom keys.
+  - Supports `separator`, `enclosure`, `escape`, `length`, `blanks`, `convert` and
+    `uniqueHeaders` options.
+  - Handles quoted commas/newlines, a UTF-8 BOM, blank lines, duplicate/empty headings and
+    rows with extra columns.
+- `renderTable()` now uses `csvToArray()` internally, so the two share the same CSV parser.
+- README updated with usage examples and option notes.
+
 ## 118
 
 - Added `renderTable()` for displaying saved CSV text as an escaped, read-only HTML table.

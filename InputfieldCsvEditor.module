@@ -48,7 +48,7 @@ class InputfieldCsvEditor extends InputfieldTextarea {
 		return array(
 			'title' => __('CSV Editor', __FILE__),
 			'summary' => __('Editable table view for CSV data stored in a Textarea (oi.csv.js)', __FILE__),
-			'version' => 118,
+			'version' => 119,
 			'permanent' => false,
 			'icon' => 'table',
 			'author' => 'Stephen @ millipedia',
@@ -194,6 +194,158 @@ class InputfieldCsvEditor extends InputfieldTextarea {
 	}
 
 	/**
+	 * Convert CSV text into an array of rows
+	 *
+	 * The default is to use the first non-blank row as the column headings and return
+	 * associative rows, which matches the data the table editor manages. Pass
+	 * `'header' => false` to get raw (numeric) rows including the heading row, or an
+	 * array of names to use as the keys for all rows.
+	 *
+	 * Supported options:
+	 *  - `header` (bool|array): true (default) use the first row as keys, false for
+	 *    numeric rows including the heading row, or an array of keys to use for all rows.
+	 *  - `separator` (string): CSV field delimiter (default=',').
+	 *  - `enclosure` (string): CSV field enclosure character (default='"').
+	 *  - `escape` (string): Escape character, '' to disable PHP's proprietary escape
+	 *    handling (default='').
+	 *  - `length` (int): Maximum line length for fgetcsv(), 0 for no limit (default=0).
+	 *  - `blanks` (bool): Keep blank rows? (default=false)
+	 *  - `convert` (bool): Convert digit-only values to integers? (default=false)
+	 *  - `uniqueHeaders` (bool): Make empty/duplicate heading names unique (default=true).
+	 *
+	 * @param string $csv CSV text
+	 * @param array $options
+	 * @return array
+	 *
+	 */
+	public function csvToArray($csv, array $options = array()): array {
+
+		$csv = (string) $csv;
+		if(!strlen(trim($csv))) return array();
+
+		$defaults = array(
+			'header' => true,
+			'separator' => ',',
+			'enclosure' => '"',
+			'escape' => '',
+			'length' => 0,
+			'blanks' => false,
+			'convert' => false,
+			'uniqueHeaders' => true,
+		);
+		$options = array_merge($defaults, $options);
+
+		$separator = (string) $options['separator'];
+		if(strlen($separator) !== 1) $separator = ',';
+		$enclosure = (string) $options['enclosure'];
+		if(strlen($enclosure) !== 1) $enclosure = '"';
+		$escape = (string) $options['escape'];
+		if(strlen($escape) > 1) $escape = '';
+		$length = (int) $options['length'];
+		if($length < 0) $length = 0;
+
+		$stream = fopen('php://temp', 'r+');
+		if($stream === false) return array();
+
+		$rows = array();
+		try {
+			if(fwrite($stream, $csv) === false || !rewind($stream)) return array();
+			while(($row = fgetcsv($stream, $length, $separator, $enclosure, $escape)) !== false) {
+				// fgetcsv() returns [null] for a blank line; skip blank/whitespace-only
+				// single-column lines by default
+				if(!$options['blanks'] && count($row) === 1 && ($row[0] === null || trim((string) $row[0]) === '')) continue;
+				$rows[] = $row;
+			}
+		} finally {
+			fclose($stream);
+		}
+
+		if(!$rows) return array();
+
+		// Strip a UTF-8 BOM from the first cell
+		if(isset($rows[0][0])) {
+			$rows[0][0] = preg_replace('/^\xEF\xBB\xBF/', '', (string) $rows[0][0]);
+		}
+
+		$keys = null;
+		$data = $rows;
+		$header = $options['header'];
+
+		if($header === true) {
+			$keys = array_shift($data);
+		} else if(is_array($header)) {
+			$keys = array_values($header);
+		}
+
+		if($keys !== null) {
+			// pad the keys for rows that have more columns than the header row
+			$maxCols = count($keys);
+			foreach($data as $row) {
+				if(count($row) > $maxCols) $maxCols = count($row);
+			}
+			for($c = count($keys); $c < $maxCols; $c++) {
+				$keys[] = 'column ' . ($c + 1);
+			}
+			$keys = self::normalizeCsvHeader(
+				$keys,
+				!empty($options['uniqueHeaders'])
+			);
+		}
+
+		$convert = !empty($options['convert']);
+
+		if($keys !== null) {
+			$count = count($keys);
+			foreach($data as $i => $row) {
+				$assoc = array();
+				for($c = 0; $c < $count; $c++) {
+					$value = isset($row[$c]) ? (string) $row[$c] : '';
+					if($convert && ctype_digit($value)) $value = (int) $value;
+					$assoc[$keys[$c]] = $value;
+				}
+				$data[$i] = $assoc;
+			}
+		} else if($convert) {
+			foreach($data as $i => $row) {
+				foreach($row as $c => $value) {
+					$value = (string) $value;
+					$data[$i][$c] = ctype_digit($value) ? (int) $value : $value;
+				}
+			}
+		}
+
+		return array_values($data);
+	}
+
+	/**
+	 * Normalize CSV heading names for use as array keys
+	 *
+	 * @param array $header
+	 * @param bool $unique
+	 * @return array
+	 *
+	 */
+	protected static function normalizeCsvHeader(array $header, $unique = true): array {
+		$keys = array();
+		$used = array();
+		foreach(array_values($header) as $i => $name) {
+			$name = trim((string) $name);
+			if($name === '') $name = 'column ' . ($i + 1);
+			if($unique) {
+				$base = $name;
+				$n = 2;
+				while(isset($used[$name])) {
+					$name = $base . ' ' . $n;
+					$n++;
+				}
+				$used[$name] = true;
+			}
+			$keys[] = $name;
+		}
+		return $keys;
+	}
+
+	/**
 	 * Render CSV text as a read-only HTML table.
 	 *
 	 * @param string $csv CSV text, with column headings in the first row
@@ -201,41 +353,31 @@ class InputfieldCsvEditor extends InputfieldTextarea {
 	 *
 	 */
 	public function renderTable($csv) {
-		if($csv === '') return '';
 
-		$stream = fopen('php://memory', 'r+');
-		if($stream === false) throw new WireException('Unable to open CSV stream');
+		$rows = $this->csvToArray($csv, array('header' => false));
+		if(!$rows) return '';
 
-		try {
-			$length = strlen($csv);
-			$written = fwrite($stream, $csv);
-			if($written !== $length || !rewind($stream)) {
-				throw new WireException('Unable to prepare CSV stream');
-			}
+		$sanitizer = $this->wire()->sanitizer;
+		$head = array_shift($rows);
+		$html = '<table><thead><tr>';
 
-			$sanitizer = $this->wire()->sanitizer;
-			$header = true;
-			$html = '';
-			while(($row = fgetcsv($stream, 0, ',', '"', '')) !== false) {
-				if(count($row) === 1 && $row[0] === null) continue;
-
-				if($header) {
-					$row[0] = preg_replace('/^\xEF\xBB\xBF/', '', $row[0]);
-					$html = '<table><thead><tr>';
-				} else {
-					$html .= '<tr>';
-				}
-				foreach($row as $cell) {
-					$cell = $sanitizer->entities((string) $cell);
-					$html .= $header ? "<th scope='col'>$cell</th>" : "<td>$cell</td>";
-				}
-				$html .= $header ? '</tr></thead><tbody>' : '</tr>';
-				$header = false;
-			}
-			return $header ? '' : $html . '</tbody></table>';
-		} finally {
-			fclose($stream);
+		foreach($head as $cell) {
+			$cell = $sanitizer->entities((string) $cell);
+			$html .= "<th scope='col'>$cell</th>";
 		}
+
+		$html .= '</tr></thead><tbody>';
+
+		foreach($rows as $row) {
+			$html .= '<tr>';
+			foreach($row as $cell) {
+				$cell = $sanitizer->entities((string) $cell);
+				$html .= "<td>$cell</td>";
+			}
+			$html .= '</tr>';
+		}
+
+		return $html . '</tbody></table>';
 	}
 
 	/**
